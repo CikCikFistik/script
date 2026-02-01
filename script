@@ -1,0 +1,1281 @@
+-- RONALD Script v2.6 - Optimized Edition
+-- Telegram: @ronaldscripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local Mouse = LocalPlayer:GetMouse()
+
+-- Конфигурация
+local Config = {
+-- Aimbot
+AimbotEnabled = true,
+AimbotKey = Enum.KeyCode.E,
+MaxDistance = 1000,
+Smoothness = 0.3,
+FOV = 100,
+
+-- ESP
+BoxESP = true,
+Tracers = true,
+ShowNames = false,
+ShowDistance = false,
+ShowWeapon = false,
+OutlineESP = false,
+HealthBar = false,
+ESPColor = Color3.fromRGB(255, 65, 65),
+
+-- Visuals (только рабочие функции)
+FullBright = false,
+Chams = false,
+
+-- UI
+Watermark = true,
+WatermarkColor = Color3.fromRGB(255, 65, 65),
+Crosshair = false,
+CrosshairColor = Color3.fromRGB(255, 65, 65),
+CrosshairSize = 10,
+CrosshairThickness = 2,
+Notifications = true,
+ShowFOV = false
+}
+
+-- Глобальные переменные
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RONALDGui"
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = game.CoreGui
+
+local watermark
+local ESPObjects = {}
+local TabButtons = {}
+local ActiveTab = "Aimbot"
+local ChamsFolder = Instance.new("Folder")
+ChamsFolder.Name = "RONALD_Chams"
+ChamsFolder.Parent = ScreenGui
+
+-- Утилиты
+function SetClipboard(text)
+pcall(function()
+setclipboard(text)
+end)
+end
+
+-- Функция для показа уведомлений
+function ShowNotification(title, message, duration)
+if not Config.Notifications then return end
+
+local NotificationGui = Instance.new("ScreenGui")
+NotificationGui.Name = "RONALD_Notification_" .. os.time()
+NotificationGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local NotificationFrame = Instance.new("Frame")
+NotificationFrame.Size = UDim2.new(0, 300, 0, 80)
+NotificationFrame.Position = UDim2.new(1, -310, 1, -90)
+NotificationFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+NotificationFrame.BackgroundTransparency = 0.1
+NotificationFrame.BorderSizePixel = 0
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 8)
+Corner.Parent = NotificationFrame
+
+local Border = Instance.new("Frame")
+Border.Size = UDim2.new(1, 0, 0, 3)
+Border.Position = UDim2.new(0, 0, 0, 0)
+Border.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+Border.BorderSizePixel = 0
+Border.Parent = NotificationFrame
+
+local TitleText = Instance.new("TextLabel")
+TitleText.Size = UDim2.new(1, -20, 0, 25)
+TitleText.Position = UDim2.new(0, 10, 0, 10)
+TitleText.Text = title
+TitleText.TextColor3 = Color3.fromRGB(255, 65, 65)
+TitleText.Font = Enum.Font.GothamBold
+TitleText.TextSize = 14
+TitleText.BackgroundTransparency = 1
+TitleText.TextXAlignment = Enum.TextXAlignment.Left
+TitleText.Parent = NotificationFrame
+
+local MessageText = Instance.new("TextLabel")
+MessageText.Size = UDim2.new(1, -20, 0, 40)
+MessageText.Position = UDim2.new(0, 10, 0, 35)
+MessageText.Text = message
+MessageText.TextColor3 = Color3.new(1, 1, 1)
+MessageText.Font = Enum.Font.Gotham
+MessageText.TextSize = 12
+MessageText.BackgroundTransparency = 1
+MessageText.TextXAlignment = Enum.TextXAlignment.Left
+MessageText.TextYAlignment = Enum.TextYAlignment.Top
+MessageText.Parent = NotificationFrame
+
+NotificationFrame.Parent = NotificationGui
+NotificationGui.Parent = ScreenGui
+
+-- Анимация появления
+NotificationFrame.Position = UDim2.new(1, 300, 1, -90)
+TweenService:Create(NotificationFrame, TweenInfo.new(0.3), {
+    Position = UDim2.new(1, -310, 1, -90)
+}):Play()
+
+-- Автоудаление
+task.delay(duration or 3, function()
+    TweenService:Create(NotificationFrame, TweenInfo.new(0.3), {
+        Position = UDim2.new(1, 300, 1, -90)
+    }):Play()
+    task.wait(0.3)
+    NotificationGui:Destroy()
+end)
+end
+
+-- Watermark с перетаскиванием
+function CreateWatermark()
+if watermark then
+watermark:Destroy()
+end
+
+local WatermarkGui = Instance.new("ScreenGui")
+WatermarkGui.Name = "RONALD_Watermark"
+WatermarkGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local WatermarkFrame = Instance.new("Frame")
+WatermarkFrame.Size = UDim2.new(0, 220, 0, 35)
+WatermarkFrame.Position = UDim2.new(0, 10, 0, 10)
+WatermarkFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+WatermarkFrame.BackgroundTransparency = 0.3
+WatermarkFrame.BorderSizePixel = 0
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 6)
+Corner.Parent = WatermarkFrame
+
+local Gradient = Instance.new("UIGradient")
+Gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 65, 65)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 0, 0))
+})
+Gradient.Enabled = true
+Gradient.Parent = WatermarkFrame
+
+local WatermarkText = Instance.new("TextLabel")
+WatermarkText.Size = UDim2.new(1, 0, 1, 0)
+WatermarkText.Text = "RONALD v2.6 | @ronaldscripts"
+WatermarkText.TextColor3 = Color3.new(1, 1, 1)
+WatermarkText.Font = Enum.Font.GothamBold
+WatermarkText.TextSize = 12
+WatermarkText.BackgroundTransparency = 1
+WatermarkText.Parent = WatermarkFrame
+
+WatermarkFrame.Parent = WatermarkGui
+WatermarkGui.Parent = ScreenGui
+
+-- Перетаскивание
+local dragging = false
+local dragStart, frameStart
+
+WatermarkFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        frameStart = WatermarkFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        WatermarkFrame.Position = UDim2.new(
+            frameStart.X.Scale, 
+            frameStart.X.Offset + delta.X,
+            frameStart.Y.Scale, 
+            frameStart.Y.Offset + delta.Y
+        )
+    end
+end)
+
+watermark = WatermarkGui
+return WatermarkGui
+end
+
+-- Основное окно UI
+local MainWindow = Instance.new("Frame")
+MainWindow.Name = "MainWindow"
+MainWindow.Size = UDim2.new(0, 400, 0, 450)
+MainWindow.Position = UDim2.new(0.5, -200, 0.5, -225)
+MainWindow.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+MainWindow.BorderSizePixel = 0
+MainWindow.ClipsDescendants = true
+MainWindow.Visible = false
+MainWindow.Active = true
+MainWindow.Draggable = false
+
+-- Градиентная рамка
+local Border = Instance.new("Frame")
+Border.Size = UDim2.new(1, 0, 1, 0)
+Border.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+Border.BorderSizePixel = 0
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = Border
+
+local InnerFrame = Instance.new("Frame")
+InnerFrame.Size = UDim2.new(1, -4, 1, -4)
+InnerFrame.Position = UDim2.new(0, 2, 0, 2)
+InnerFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+InnerFrame.BorderSizePixel = 0
+UICorner:Clone().Parent = InnerFrame
+
+Border.Parent = MainWindow
+InnerFrame.Parent = Border
+MainWindow.Parent = ScreenGui
+
+-- Хедер с иконкой
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 50)
+Header.BackgroundTransparency = 1
+
+local HeaderGradient = Instance.new("UIGradient")
+HeaderGradient.Color = ColorSequence.new({
+ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 65, 65)),
+ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 0, 0))
+})
+HeaderGradient.Rotation = 90
+HeaderGradient.Parent = Header
+
+local TitleContainer = Instance.new("Frame")
+TitleContainer.Size = UDim2.new(1, 0, 1, 0)
+TitleContainer.BackgroundTransparency = 1
+
+local Icon = Instance.new("TextLabel")
+Icon.Size = UDim2.new(0, 40, 0, 40)
+Icon.Position = UDim2.new(0, 10, 0.5, -20)
+Icon.Text = "R"
+Icon.TextColor3 = Color3.fromRGB(255, 65, 65)
+Icon.Font = Enum.Font.GothamBold
+Icon.TextSize = 24
+Icon.BackgroundTransparency = 1
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -60, 1, 0)
+Title.Position = UDim2.new(0, 60, 0, 0)
+Title.Text = "RONALD v2.6"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.BackgroundTransparency = 1
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+local CloseButton = Instance.new("TextButton")
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Position = UDim2.new(1, -40, 0.5, -15)
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.fromRGB(255, 65, 65)
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.TextSize = 18
+CloseButton.BackgroundTransparency = 1
+
+Icon.Parent = TitleContainer
+Title.Parent = TitleContainer
+CloseButton.Parent = TitleContainer
+TitleContainer.Parent = Header
+Header.Parent = InnerFrame
+
+-- Навигация
+local Navigation = Instance.new("Frame")
+Navigation.Size = UDim2.new(1, 0, 0, 40)
+Navigation.Position = UDim2.new(0, 0, 0, 50)
+Navigation.BackgroundTransparency = 1
+
+local Tabs = {"Aimbot", "ESP", "Visuals", "Settings"}
+
+for i, tabName in ipairs(Tabs) do
+local TabButton = Instance.new("TextButton")
+TabButton.Name = tabName .. "Tab"
+TabButton.Size = UDim2.new(0.25, 0, 1, 0)
+TabButton.Position = UDim2.new((i-1)*0.25, 0, 0, 0)
+TabButton.Text = tabName
+TabButton.TextColor3 = tabName == ActiveTab and Color3.fromRGB(255, 65, 65) or Color3.fromRGB(150, 150, 150)
+TabButton.Font = Enum.Font.GothamMedium
+TabButton.TextSize = 14
+TabButton.BackgroundTransparency = 1
+TabButton.AutoButtonColor = false
+
+local Underline = Instance.new("Frame")
+Underline.Name = "Underline"
+Underline.Size = UDim2.new(1, -20, 0, 2)
+Underline.Position = UDim2.new(0, 10, 1, -2)
+Underline.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+Underline.Visible = (tabName == ActiveTab)
+Underline.Parent = TabButton
+
+TabButtons[tabName] = TabButton
+TabButton.Parent = Navigation
+end
+Navigation.Parent = InnerFrame
+
+-- Контент
+local Content = Instance.new("Frame")
+Content.Name = "Content"
+Content.Size = UDim2.new(1, 0, 1, -90)
+Content.Position = UDim2.new(0, 0, 0, 90)
+Content.BackgroundTransparency = 1
+Content.Parent = InnerFrame
+
+-- Функция создания переключателей
+function CreateToggle(parent, name, configKey, yOffset)
+local ToggleFrame = Instance.new("Frame")
+ToggleFrame.Size = UDim2.new(1, -30, 0, 30)
+ToggleFrame.Position = UDim2.new(0, 15, 0, yOffset)
+ToggleFrame.BackgroundTransparency = 1
+
+local ToggleLabel = Instance.new("TextLabel")
+ToggleLabel.Size = UDim2.new(0.7, 0, 1, 0)
+ToggleLabel.Text = name
+ToggleLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+ToggleLabel.Font = Enum.Font.Gotham
+ToggleLabel.TextSize = 14
+ToggleLabel.BackgroundTransparency = 1
+ToggleLabel.TextXAlignment = Enum.TextXAlignment.Left
+ToggleLabel.Parent = ToggleFrame
+
+local ToggleButton = Instance.new("Frame")
+ToggleButton.Size = UDim2.new(0, 40, 0, 20)
+ToggleButton.Position = UDim2.new(1, -40, 0.5, -10)
+ToggleButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 10)
+Corner.Parent = ToggleButton
+
+local ToggleCircle = Instance.new("Frame")
+ToggleCircle.Size = UDim2.new(0, 16, 0, 16)
+ToggleCircle.Position = UDim2.new(0, 2, 0.5, -8)
+ToggleCircle.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+Corner:Clone().Parent = ToggleCircle
+ToggleCircle.Parent = ToggleButton
+
+local function UpdateToggle()
+    local state = Config[configKey]
+    TweenService:Create(ToggleCircle, TweenInfo.new(0.2), {
+        Position = state and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8)
+    }):Play()
+    TweenService:Create(ToggleButton, TweenInfo.new(0.2), {
+        BackgroundColor3 = state and Color3.fromRGB(80, 160, 80) or Color3.fromRGB(60, 60, 60)
+    }):Play()
+end
+
+ToggleButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        Config[configKey] = not Config[configKey]
+        UpdateToggle()
+        
+        -- Special handling for certain features
+        if configKey == "FullBright" then
+            if Config.FullBright then
+                EnableFullBright()
+            else
+                DisableFullBright()
+            end
+        elseif configKey == "Chams" then
+            if Config.Chams then
+                EnableChams()
+            else
+                DisableChams()
+            end
+        end
+        
+        ShowNotification("Toggle", name .. ": " .. (Config[configKey] and "ON" or "OFF"), 2)
+    end
+end)
+
+ToggleButton.Parent = ToggleFrame
+ToggleFrame.Parent = parent
+
+UpdateToggle()
+return ToggleFrame
+end
+
+-- Функция создания слайдера
+function CreateSlider(parent, name, configKey, min, max, default, yOffset)
+local SliderFrame = Instance.new("Frame")
+SliderFrame.Size = UDim2.new(1, -30, 0, 50)
+SliderFrame.Position = UDim2.new(0, 15, 0, yOffset)
+SliderFrame.BackgroundTransparency = 1
+
+local SliderLabel = Instance.new("TextLabel")
+SliderLabel.Size = UDim2.new(1, 0, 0, 20)
+SliderLabel.Text = name .. ": " .. tostring(Config[configKey] or default)
+SliderLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+SliderLabel.Font = Enum.Font.Gotham
+SliderLabel.TextSize = 14
+SliderLabel.BackgroundTransparency = 1
+SliderLabel.TextXAlignment = Enum.TextXAlignment.Left
+SliderLabel.Parent = SliderFrame
+
+local SliderTrack = Instance.new("Frame")
+SliderTrack.Size = UDim2.new(1, 0, 0, 4)
+SliderTrack.Position = UDim2.new(0, 0, 1, -20)
+SliderTrack.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+SliderTrack.BorderSizePixel = 0
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 2)
+Corner.Parent = SliderTrack
+
+local SliderFill = Instance.new("Frame")
+SliderFill.Size = UDim2.new(0.5, 0, 1, 0)
+SliderFill.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+SliderFill.BorderSizePixel = 0
+Corner:Clone().Parent = SliderFill
+SliderFill.Parent = SliderTrack
+
+local SliderButton = Instance.new("TextButton")
+SliderButton.Size = UDim2.new(0, 16, 0, 16)
+SliderButton.Position = UDim2.new(0.5, -8, 0.5, -8)
+SliderButton.Text = ""
+SliderButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+SliderButton.BorderSizePixel = 0
+Corner:Clone().Parent = SliderButton
+SliderButton.Parent = SliderTrack
+
+SliderTrack.Parent = SliderFrame
+
+local dragging = false
+
+local function UpdateSlider(value)
+    local normalized = (value - min) / (max - min)
+    SliderFill.Size = UDim2.new(normalized, 0, 1, 0)
+    SliderButton.Position = UDim2.new(normalized, -8, 0.5, -8)
+    SliderLabel.Text = name .. ": " .. tostring(math.floor(value * 10) / 10)
+    Config[configKey] = value
+end
+
+SliderButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+    end
+end)
+
+SliderButton.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+SliderTrack.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        local relativeX = input.Position.X - SliderTrack.AbsolutePosition.X
+        local normalized = math.clamp(relativeX / SliderTrack.AbsoluteSize.X, 0, 1)
+        UpdateSlider(min + normalized * (max - min))
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local relativeX = input.Position.X - SliderTrack.AbsolutePosition.X
+        local normalized = math.clamp(relativeX / SliderTrack.AbsoluteSize.X, 0, 1)
+        UpdateSlider(min + normalized * (max - min))
+    end
+end)
+
+UpdateSlider(Config[configKey] or default)
+SliderFrame.Parent = parent
+
+return SliderFrame
+end
+
+-- Функция создания кнопки выбора клавиши
+function CreateKeybind(parent, name, configKey, defaultKey, yOffset)
+local KeybindFrame = Instance.new("Frame")
+KeybindFrame.Size = UDim2.new(1, -30, 0, 40)
+KeybindFrame.Position = UDim2.new(0, 15, 0, yOffset)
+KeybindFrame.BackgroundTransparency = 1
+
+local KeybindLabel = Instance.new("TextLabel")
+KeybindLabel.Size = UDim2.new(0.6, 0, 0, 20)
+KeybindLabel.Text = name
+KeybindLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+KeybindLabel.Font = Enum.Font.Gotham
+KeybindLabel.TextSize = 14
+KeybindLabel.BackgroundTransparency = 1
+KeybindLabel.TextXAlignment = Enum.TextXAlignment.Left
+KeybindLabel.Parent = KeybindFrame
+
+local KeybindButton = Instance.new("TextButton")
+KeybindButton.Size = UDim2.new(0, 80, 0, 30)
+KeybindButton.Position = UDim2.new(1, -80, 0, 0)
+KeybindButton.Text = tostring(defaultKey):gsub("Enum.KeyCode.", "")
+KeybindButton.TextColor3 = Color3.fromRGB(255, 65, 65)
+KeybindButton.Font = Enum.Font.GothamMedium
+KeybindButton.TextSize = 12
+KeybindButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+KeybindButton.BorderSizePixel = 0
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 6)
+Corner.Parent = KeybindButton
+
+local listening = false
+
+KeybindButton.MouseButton1Click:Connect(function()
+    listening = not listening
+    if listening then
+        KeybindButton.Text = "..."
+        KeybindButton.BackgroundColor3 = Color3.fromRGB(80, 40, 40)
+    else
+        KeybindButton.Text = tostring(Config[configKey]):gsub("Enum.KeyCode.", "")
+        KeybindButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input)
+    if listening and input.UserInputType == Enum.UserInputType.Keyboard then
+        Config[configKey] = input.KeyCode
+        KeybindButton.Text = tostring(input.KeyCode):gsub("Enum.KeyCode.", "")
+        KeybindButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        listening = false
+        ShowNotification("Keybind", name .. " changed to: " .. KeybindButton.Text, 2)
+    end
+end)
+
+KeybindButton.Parent = KeybindFrame
+KeybindFrame.Parent = parent
+
+return KeybindFrame
+end
+
+-- Функции для табов
+function CreateAimbotTab()
+Content:ClearAllChildren()
+
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Name = "AimbotScroll"
+Scroll.Size = UDim2.new(1, 0, 1, 0)
+Scroll.BackgroundTransparency = 1
+Scroll.ScrollBarThickness = 4
+Scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 65, 65)
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 400)
+Scroll.ScrollingEnabled = true
+
+local yOffset = 10
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -20, 0, 30)
+Title.Position = UDim2.new(0, 10, 0, yOffset)
+Title.Text = "🎯 AIMBOT"
+Title.TextColor3 = Color3.fromRGB(255, 65, 65)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.BackgroundTransparency = 1
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Scroll
+yOffset = yOffset + 40
+
+CreateToggle(Scroll, "Enable Aimbot", "AimbotEnabled", yOffset)
+yOffset = yOffset + 35
+
+CreateKeybind(Scroll, "Aimbot Key", "AimbotKey", Enum.KeyCode.E, yOffset)
+yOffset = yOffset + 45
+
+CreateSlider(Scroll, "Smoothness", "Smoothness", 0.1, 1, 0.3, yOffset)
+yOffset = yOffset + 60
+
+CreateSlider(Scroll, "Max Distance", "MaxDistance", 100, 2000, 1000, yOffset)
+yOffset = yOffset + 60
+
+CreateSlider(Scroll, "FOV Circle", "FOV", 50, 300, 100, yOffset)
+yOffset = yOffset + 60
+
+Scroll.Parent = Content
+end
+
+function CreateESPTab()
+Content:ClearAllChildren()
+
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Name = "ESPScroll"
+Scroll.Size = UDim2.new(1, 0, 1, 0)
+Scroll.BackgroundTransparency = 1
+Scroll.ScrollBarThickness = 4
+Scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 65, 65)
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 350)
+Scroll.ScrollingEnabled = true
+
+local yOffset = 10
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -20, 0, 30)
+Title.Position = UDim2.new(0, 10, 0, yOffset)
+Title.Text = "👁️ ESP"
+Title.TextColor3 = Color3.fromRGB(255, 65, 65)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.BackgroundTransparency = 1
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Scroll
+yOffset = yOffset + 40
+
+CreateToggle(Scroll, "Box ESP", "BoxESP", yOffset)
+yOffset = yOffset + 35
+
+CreateToggle(Scroll, "Tracers", "Tracers", yOffset)
+yOffset = yOffset + 35
+
+CreateToggle(Scroll, "Show Names", "ShowNames", yOffset)
+yOffset = yOffset + 35
+
+CreateToggle(Scroll, "Show Distance", "ShowDistance", yOffset)
+yOffset = yOffset + 35
+
+CreateToggle(Scroll, "Show Weapon", "ShowWeapon", yOffset)
+yOffset = yOffset + 35
+
+CreateToggle(Scroll, "Outline ESP", "OutlineESP", yOffset)
+yOffset = yOffset + 35
+
+Scroll.Parent = Content
+end
+
+function CreateVisualsTab()
+Content:ClearAllChildren()
+
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Name = "VisualsScroll"
+Scroll.Size = UDim2.new(1, 0, 1, 0)
+Scroll.BackgroundTransparency = 1
+Scroll.ScrollBarThickness = 4
+Scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 65, 65)
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 150)
+Scroll.ScrollingEnabled = true
+
+local yOffset = 10
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -20, 0, 30)
+Title.Position = UDim2.new(0, 10, 0, yOffset)
+Title.Text = "✨ VISUALS"
+Title.TextColor3 = Color3.fromRGB(255, 65, 65)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.BackgroundTransparency = 1
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Scroll
+yOffset = yOffset + 40
+
+CreateToggle(Scroll, "Full Bright", "FullBright", yOffset)
+yOffset = yOffset + 35
+
+CreateToggle(Scroll, "Chams", "Chams", yOffset)
+yOffset = yOffset + 35
+
+Scroll.Parent = Content
+end
+
+function CreateSettingsTab()
+Content:ClearAllChildren()
+
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Name = "SettingsScroll"
+Scroll.Size = UDim2.new(1, 0, 1, 0)
+Scroll.BackgroundTransparency = 1
+Scroll.ScrollBarThickness = 4
+Scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 65, 65)
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 450)
+Scroll.ScrollingEnabled = true
+
+local yOffset = 10
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -20, 0, 30)
+Title.Position = UDim2.new(0, 10, 0, yOffset)
+Title.Text = "⚙️ SETTINGS"
+Title.TextColor3 = Color3.fromRGB(255, 65, 65)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.BackgroundTransparency = 1
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Scroll
+yOffset = yOffset + 40
+
+-- Telegram кнопка
+local TelegramButton = Instance.new("TextButton")
+TelegramButton.Size = UDim2.new(1, -30, 0, 40)
+TelegramButton.Position = UDim2.new(0, 15, 0, yOffset)
+TelegramButton.Text = "📢 Telegram: @ronaldscripts"
+TelegramButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+TelegramButton.Font = Enum.Font.GothamBold
+TelegramButton.TextSize = 14
+TelegramButton.BackgroundColor3 = Color3.fromRGB(0, 136, 204)
+TelegramButton.BorderSizePixel = 0
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 6)
+Corner.Parent = TelegramButton
+
+TelegramButton.MouseButton1Click:Connect(function()
+    SetClipboard("t.me/ronaldscripts")
+    ShowNotification("Telegram", "Ссылка скопирована: @ronaldscripts", 3)
+end)
+
+TelegramButton.Parent = Scroll
+yOffset = yOffset + 50
+
+-- UI Settings
+CreateToggle(Scroll, "Watermark", "Watermark", yOffset)
+yOffset = yOffset + 35
+
+CreateToggle(Scroll, "Crosshair", "Crosshair", yOffset)
+yOffset = yOffset + 35
+
+CreateToggle(Scroll, "Notifications", "Notifications", yOffset)
+yOffset = yOffset + 35
+
+CreateSlider(Scroll, "Crosshair Size", "CrosshairSize", 5, 30, 10, yOffset)
+yOffset = yOffset + 60
+
+CreateSlider(Scroll, "Crosshair Thickness", "CrosshairThickness", 1, 5, 2, yOffset)
+yOffset = yOffset + 60
+
+-- Кнопка сброса настроек
+local ResetButton = Instance.new("TextButton")
+ResetButton.Size = UDim2.new(1, -30, 0, 40)
+ResetButton.Position = UDim2.new(0, 15, 0, yOffset)
+ResetButton.Text = "Reset to Default"
+ResetButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ResetButton.Font = Enum.Font.GothamBold
+ResetButton.TextSize = 14
+ResetButton.BackgroundColor3 = Color3.fromRGB(255, 65, 65)
+ResetButton.BorderSizePixel = 0
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 6)
+Corner.Parent = ResetButton
+
+ResetButton.MouseButton1Click:Connect(function()
+    Config = {
+        AimbotEnabled = true,
+        AimbotKey = Enum.KeyCode.E,
+        MaxDistance = 1000,
+        Smoothness = 0.3,
+        FOV = 100,
+        BoxESP = true,
+        Tracers = true,
+        ShowNames = false,
+        ShowDistance = false,
+        ShowWeapon = false,
+        OutlineESP = false,
+        HealthBar = false,
+        ESPColor = Color3.fromRGB(255, 65, 65),
+        FullBright = false,
+        Chams = false,
+        Watermark = true,
+        WatermarkColor = Color3.fromRGB(255, 65, 65),
+        Crosshair = false,
+        CrosshairColor = Color3.fromRGB(255, 65, 65),
+        CrosshairSize = 10,
+        CrosshairThickness = 2,
+        Notifications = true,
+        ShowFOV = false
+    }
+    
+    -- Reset visuals
+    DisableFullBright()
+    DisableChams()
+    
+    if watermark then
+        watermark.Enabled = Config.Watermark
+    end
+    
+    ClearAllESP()
+    ShowNotification("Settings", "Настройки сброшены по умолчанию", 3)
+    UpdateTabContent()
+end)
+
+ResetButton.Parent = Scroll
+yOffset = yOffset + 50
+
+-- Информация
+local InfoFrame = Instance.new("Frame")
+InfoFrame.Size = UDim2.new(1, -30, 0, 120)
+InfoFrame.Position = UDim2.new(0, 15, 0, yOffset)
+InfoFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+InfoFrame.BorderSizePixel = 0
+UICorner:Clone().Parent = InfoFrame
+
+local InfoText = Instance.new("TextLabel")
+InfoText.Size = UDim2.new(1, -10, 1, -10)
+InfoText.Position = UDim2.new(0, 5, 0, 5)
+InfoText.Text = "RONALD v2.6\nTelegram: @ronaldscripts\n\nFeatures:\n• Working Aimbot\n• ESP System\n• Visual Modifiers\n• Customizable UI\n\nMade for Rivals"
+InfoText.TextColor3 = Color3.fromRGB(200, 200, 200)
+InfoText.Font = Enum.Font.Gotham
+InfoText.TextSize = 12
+InfoText.BackgroundTransparency = 1
+InfoText.TextYAlignment = Enum.TextYAlignment.Top
+InfoText.Parent = InfoFrame
+
+InfoFrame.Parent = Scroll
+
+Scroll.Parent = Content
+end
+
+-- Функция обновления контента таба
+function UpdateTabContent()
+Content:ClearAllChildren()
+
+if ActiveTab == "Aimbot" then
+    CreateAimbotTab()
+elseif ActiveTab == "ESP" then
+    CreateESPTab()
+elseif ActiveTab == "Visuals" then
+    CreateVisualsTab()
+elseif ActiveTab == "Settings" then
+    CreateSettingsTab()
+end
+end
+
+-- Назначаем обработчики кликов на табы
+for tabName, TabButton in pairs(TabButtons) do
+TabButton.MouseButton1Click:Connect(function()
+ActiveTab = tabName
+
+    for name, button in pairs(TabButtons) do
+        local underline = button:FindFirstChild("Underline")
+        if underline then
+            underline.Visible = (name == tabName)
+        end
+        button.TextColor3 = name == tabName and Color3.fromRGB(255, 65, 65) or Color3.fromRGB(150, 150, 150)
+    end
+    
+    UpdateTabContent()
+end)
+end
+
+-- Инициализация первого таба
+UpdateTabContent()
+
+-- ESP Functions
+function ClearAllESP()
+for player, esp in pairs(ESPObjects) do
+if esp then
+esp:Destroy()
+end
+end
+ESPObjects = {}
+end
+
+function UpdateESP()
+for _, player in pairs(Players:GetPlayers()) do
+if player ~= LocalPlayer and player.Character then
+local humanoid = player.Character:FindFirstChild("Humanoid")
+local head = player.Character:FindFirstChild("Head")
+
+        if humanoid and humanoid.Health > 0 and head then
+            local esp = ESPObjects[player]
+            
+            if not esp then
+                esp = Instance.new("Folder")
+                esp.Name = "RONALD_ESP_" .. player.Name
+                
+                -- Box ESP
+                if Config.BoxESP then
+                    local highlight = Instance.new("Highlight")
+                    highlight.Name = "Highlight"
+                    highlight.OutlineColor = Config.ESPColor
+                    highlight.FillColor = Config.ESPColor
+                    highlight.FillTransparency = 0.9
+                    highlight.OutlineTransparency = 0
+                    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                    highlight.Enabled = true
+                    highlight.Adornee = player.Character
+                    highlight.Parent = esp
+                end
+                
+                -- Tracer
+                if Config.Tracers then
+                    local tracer = Instance.new("Frame")
+                    tracer.Name = "Tracer"
+                    tracer.BackgroundColor3 = Config.ESPColor
+                    tracer.BorderSizePixel = 0
+                    tracer.Size = UDim2.new(0, 1, 0, 200)
+                    tracer.Visible = true
+                    tracer.Parent = esp
+                end
+                
+                ESPObjects[player] = esp
+                esp.Parent = ScreenGui
+            end
+            
+            if esp then
+                -- Update Highlight
+                local highlight = esp:FindFirstChild("Highlight")
+                if highlight then
+                    highlight.Enabled = Config.BoxESP
+                    highlight.Adornee = player.Character
+                    highlight.OutlineColor = Config.ESPColor
+                    highlight.FillColor = Config.ESPColor
+                end
+                
+                -- Update Tracer
+                if Config.Tracers then
+                    local tracer = esp:FindFirstChild("Tracer")
+                    if tracer then
+                        local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                        
+                        if onScreen then
+                            tracer.Visible = true
+                            tracer.Position = UDim2.new(0, screenPos.X, 0, screenPos.Y)
+                            tracer.Rotation = math.deg(math.atan2(
+                                screenPos.Y - Camera.ViewportSize.Y,
+                                screenPos.X - Camera.ViewportSize.X/2
+                            )) + 90
+                            
+                            local distance = (head.Position - Camera.CFrame.Position).Magnitude
+                            local length = math.clamp(5000 / distance, 50, 500)
+                            tracer.Size = UDim2.new(0, 1, 0, length)
+                            tracer.BackgroundColor3 = Config.ESPColor
+                        else
+                            tracer.Visible = false
+                        end
+                    end
+                else
+                    local tracer = esp:FindFirstChild("Tracer")
+                    if tracer then
+                        tracer.Visible = false
+                    end
+                end
+            end
+        elseif ESPObjects[player] then
+            ESPObjects[player]:Destroy()
+            ESPObjects[player] = nil
+        end
+    end
+end
+end
+
+-- Visual Functions
+local originalBrightness = 0
+local originalFogEnd = 100000
+
+function EnableFullBright()
+pcall(function()
+Lighting.Brightness = 2
+Lighting.ClockTime = 14
+Lighting.FogEnd = 1000000
+Lighting.GlobalShadows = false
+Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+ShowNotification("Visuals", "Full Bright enabled", 2)
+end)
+end
+
+function DisableFullBright()
+pcall(function()
+Lighting.Brightness = 1
+Lighting.FogEnd = originalFogEnd
+Lighting.GlobalShadows = true
+ShowNotification("Visuals", "Full Bright disabled", 2)
+end)
+end
+
+function EnableChams()
+pcall(function()
+-- Создаем chams для всех игроков
+for _, player in pairs(Players:GetPlayers()) do
+if player ~= LocalPlayer and player.Character then
+CreateChamForPlayer(player)
+end
+end
+ShowNotification("Visuals", "Chams enabled", 2)
+end)
+end
+
+function DisableChams()
+pcall(function()
+ChamsFolder:ClearAllChildren()
+ShowNotification("Visuals", "Chams disabled", 2)
+end)
+end
+
+function CreateChamForPlayer(player)
+if not player.Character then return end
+
+local highlight = Instance.new("Highlight")
+highlight.Name = "Cham_" .. player.Name
+highlight.OutlineColor = Color3.fromRGB(255, 100, 100)
+highlight.FillColor = Color3.fromRGB(255, 100, 100)
+highlight.FillTransparency = 0.7
+highlight.OutlineTransparency = 0
+highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+highlight.Adornee = player.Character
+highlight.Parent = ChamsFolder
+
+return highlight
+end
+
+-- Aimbot Functions (без Team Check)
+function GetClosestTarget()
+local closestPlayer = nil
+local shortestDistance = Config.MaxDistance
+
+for _, player in pairs(Players:GetPlayers()) do
+    if player ~= LocalPlayer and player.Character then
+        local humanoid = player.Character:FindFirstChild("Humanoid")
+        local head = player.Character:FindFirstChild("Head")
+        
+        if humanoid and humanoid.Health > 0 and head then
+            local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+            
+            if onScreen then
+                local distance = (head.Position - Camera.CFrame.Position).Magnitude
+                
+                if distance < shortestDistance then
+                    closestPlayer = player
+                    shortestDistance = distance
+                end
+            end
+        end
+    end
+end
+
+return closestPlayer
+end
+
+function Aimbot()
+if not Config.AimbotEnabled then return end
+
+if UserInputService:IsKeyDown(Config.AimbotKey) then
+    local target = GetClosestTarget()
+    
+    if target and target.Character then
+        local head = target.Character:FindFirstChild("Head")
+        if head then
+            local screenPos = Camera:WorldToScreenPoint(head.Position)
+            if screenPos then
+                local delta = Vector2.new(screenPos.X - Mouse.X, screenPos.Y - Mouse.Y)
+                local smoothDelta = delta * Config.Smoothness
+                mousemoverel(smoothDelta.X, smoothDelta.Y)
+            end
+        end
+    end
+end
+end
+
+-- Crosshair
+local CrosshairContainer = Instance.new("Frame")
+CrosshairContainer.Name = "Crosshair"
+CrosshairContainer.BackgroundTransparency = 1
+CrosshairContainer.Size = UDim2.new(1, 0, 1, 0)
+CrosshairContainer.Visible = Config.Crosshair
+CrosshairContainer.ZIndex = 100
+
+local CrosshairX = Instance.new("Frame")
+CrosshairX.Name = "CrosshairX"
+CrosshairX.BackgroundColor3 = Config.CrosshairColor
+CrosshairX.Size = UDim2.new(0, Config.CrosshairSize, 0, Config.CrosshairThickness)
+CrosshairX.Position = UDim2.new(0.5, -Config.CrosshairSize/2, 0.5, -Config.CrosshairThickness/2)
+CrosshairX.BorderSizePixel = 0
+
+local CrosshairY = Instance.new("Frame")
+CrosshairY.Name = "CrosshairY"
+CrosshairY.BackgroundColor3 = Config.CrosshairColor
+CrosshairY.Size = UDim2.new(0, Config.CrosshairThickness, 0, Config.CrosshairSize)
+CrosshairY.Position = UDim2.new(0.5, -Config.CrosshairThickness/2, 0.5, -Config.CrosshairSize/2)
+CrosshairY.BorderSizePixel = 0
+
+CrosshairX.Parent = CrosshairContainer
+CrosshairY.Parent = CrosshairContainer
+CrosshairContainer.Parent = ScreenGui
+
+-- Движение окна
+local dragging = false
+local dragStartPos, frameStartPos
+
+Header.InputBegan:Connect(function(input)
+if input.UserInputType == Enum.UserInputType.MouseButton1 then
+dragging = true
+dragStartPos = input.Position
+frameStartPos = MainWindow.Position
+input.Changed:Connect(function()
+if input.UserInputState == Enum.UserInputState.End then
+dragging = false
+end
+end)
+end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+local delta = input.Position - dragStartPos
+MainWindow.Position = UDim2.new(
+frameStartPos.X.Scale,
+frameStartPos.X.Offset + delta.X,
+frameStartPos.Y.Scale,
+frameStartPos.Y.Offset + delta.Y
+)
+end
+end)
+
+-- Закрытие окна
+CloseButton.MouseButton1Click:Connect(function()
+local tween = TweenService:Create(MainWindow, TweenInfo.new(0.3), {
+Size = UDim2.new(0, 0, 0, 0),
+Position = UDim2.new(0.5, 0, 0.5, 0)
+})
+tween:Play()
+tween.Completed:Wait()
+MainWindow.Visible = false
+end)
+
+-- Функция для показа/скрытия меню
+function ToggleMenu()
+MainWindow.Visible = not MainWindow.Visible
+if MainWindow.Visible then
+MainWindow.Size = UDim2.new(0, 0, 0, 0)
+MainWindow.Position = UDim2.new(0.5, 0, 0.5, 0)
+TweenService:Create(MainWindow, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+Size = UDim2.new(0, 400, 0, 450),
+Position = UDim2.new(0.5, -200, 0.5, -225)
+}):Play()
+ShowNotification("Menu", "Main menu opened", 2)
+else
+local tween = TweenService:Create(MainWindow, TweenInfo.new(0.3), {
+Size = UDim2.new(0, 0, 0, 0),
+Position = UDim2.new(0.5, 0, 0.5, 0)
+})
+tween:Play()
+tween.Completed:Wait()
+end
+end
+
+-- Горячая клавиша для меню
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+if not gameProcessed and input.KeyCode == Enum.KeyCode.Insert then
+ToggleMenu()
+end
+end)
+
+-- Основной цикл
+local frameCount = 0
+local lastTime = tick()
+local fps = 0
+
+RunService.RenderStepped:Connect(function(deltaTime)
+-- Update FPS
+frameCount = frameCount + 1
+local currentTime = tick()
+if currentTime - lastTime >= 1 then
+fps = math.floor(frameCount / (currentTime - lastTime))
+frameCount = 0
+lastTime = currentTime
+
+    -- Update watermark
+    if watermark and watermark.Enabled then
+        local watermarkFrame = watermark:FindFirstChildWhichIsA("Frame")
+        if watermarkFrame then
+            local textLabel = watermarkFrame:FindFirstChildWhichIsA("TextLabel")
+            if textLabel then
+                textLabel.Text = string.format("RONALD v2.6 | %d FPS | @ronaldscripts", fps)
+            end
+        end
+    end
+end
+
+-- Update watermark visibility
+if watermark then
+    watermark.Enabled = Config.Watermark
+elseif Config.Watermark then
+    CreateWatermark()
+end
+
+-- Update crosshair
+if CrosshairContainer then
+    CrosshairContainer.Visible = Config.Crosshair
+    CrosshairX.BackgroundColor3 = Config.CrosshairColor
+    CrosshairY.BackgroundColor3 = Config.CrosshairColor
+    CrosshairX.Size = UDim2.new(0, Config.CrosshairSize, 0, Config.CrosshairThickness)
+    CrosshairX.Position = UDim2.new(0.5, -Config.CrosshairSize/2, 0.5, -Config.CrosshairThickness/2)
+    CrosshairY.Size = UDim2.new(0, Config.CrosshairThickness, 0, Config.CrosshairSize)
+    CrosshairY.Position = UDim2.new(0.5, -Config.CrosshairThickness/2, 0.5, -Config.CrosshairSize/2)
+end
+
+-- Update Full Bright
+if Config.FullBright then
+    pcall(function()
+        Lighting.Brightness = 2
+        Lighting.FogEnd = 1000000
+        Lighting.GlobalShadows = false
+    end)
+end
+
+-- Update Chams
+if Config.Chams then
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local cham = ChamsFolder:FindFirstChild("Cham_" .. player.Name)
+            if not cham then
+                CreateChamForPlayer(player)
+            elseif cham then
+                cham.Adornee = player.Character
+            end
+        end
+    end
+end
+
+-- Update ESP
+if Config.BoxESP or Config.Tracers then
+    UpdateESP()
+else
+    ClearAllESP()
+end
+
+-- Aimbot
+Aimbot()
+end)
+
+-- Обработка новых игроков для Chams
+Players.PlayerAdded:Connect(function(player)
+player.CharacterAdded:Connect(function(character)
+if Config.Chams then
+CreateChamForPlayer(player)
+end
+end)
+end)
+
+-- Очистка при выходе игрока
+Players.PlayerRemoving:Connect(function(player)
+if ESPObjects[player] then
+ESPObjects[player]:Destroy()
+ESPObjects[player] = nil
+end
+
+local cham = ChamsFolder:FindFirstChild("Cham_" .. player.Name)
+if cham then
+    cham:Destroy()
+end
+end)
+
+-- Инициализация при запуске
+task.wait(0.5)
+if Config.Watermark then
+CreateWatermark()
+end
+
+ShowNotification("RONALD v2.6", "Script loaded successfully!\nPress INSERT to open menu\nTelegram: @ronaldscripts", 5)
+
+warn("╔═══════════════════════════════════════════╗")
+warn("║ RONALD v2.6 Loaded! ║")
+warn("║ Telegram: @ronaldscripts ║")
+warn("║ Press INSERT to toggle Main Menu ║")
+warn("║ Features: Aimbot, ESP, Visuals, UI ║")
+warn("╚═══════════════════════════════════════════╝")
+
+-- Автоматически показываем меню для теста
+task.wait(2)
+MainWindow.Visible = true
+MainWindow.Size = UDim2.new(0, 400, 0, 450)
+MainWindow.Position = UDim2.new(0.5, -200, 0.5, -225)
